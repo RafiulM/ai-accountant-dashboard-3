@@ -1,90 +1,124 @@
 # Tech Stack Document
 
-This document explains the key technologies chosen for the **codeguide-starter** project. It’s written in everyday language so anyone—technical or not—can understand why each tool was picked and how it supports the application.
+This document explains, in everyday language, the technology choices behind the AI Personal Accountant dashboard. It shows how each piece fits together and why it was selected, so anyone—technical or not—can understand the full picture.
 
 ## 1. Frontend Technologies
-The frontend is everything the user sees and interacts with. For this project, we’ve used:
+
+These tools shape everything a user sees and interacts with in their browser:
 
 - **Next.js (App Router)**
-  - A React framework that makes page routing, server-side rendering, and API routes very simple.
-  - Enhances user experience by pre-rendering pages on the server or at build time, leading to faster initial load.
-- **React 18**
-  - The underlying library for building user interfaces with reusable components.
-  - Provides a smooth, interactive experience thanks to its virtual DOM and modern hooks.
-- **TypeScript**
-  - A superset of JavaScript that adds types (labels for data).
-  - Helps catch errors early during development and makes the code easier to maintain.
-- **CSS (globals.css & theme.css)**
-  - **globals.css** applies base styles (fonts, colors, resets) across the entire app.
-  - **dashboard/theme.css** defines the look and feel specific to the dashboard area.
-  - This separation keeps styles organized and avoids accidental style conflicts.
+  - A modern React framework that handles page routing, server-side rendering, and code splitting out of the box.
+  - Makes the app fast by pre-rendering pages on the server and only loading the necessary JavaScript.
 
-By combining these tools, we have a clear structure (Next.js folders for pages and layouts), safer code (TypeScript), and flexible styling with vanilla CSS.
+- **React**
+  - A popular library for building user interfaces with reusable components.
+  - Lets us break complex UIs into small, testable pieces.
+
+- **shadcn/ui**
+  - A set of high-quality, ready-made UI components (buttons, tables, cards, charts).
+  - Speeds up development by providing consistent styling and behavior across the app.
+
+- **Tailwind CSS**
+  - A utility-first styling framework that makes it easy to customize design without writing custom CSS files.
+  - Enables quick theming and responsive layouts using simple class names.
+
+- **TypeScript**
+  - Adds type safety to JavaScript, catching errors at build time.
+  - Ensures consistent data shapes and fewer runtime crashes.
+
+- **Zustand (optional)**
+  - A lightweight state-management library for React.
+  - Can manage chat history or share state between components without complexity.
 
 ## 2. Backend Technologies
-The backend handles data, user accounts, and the logic behind the scenes. Our choices here are:
+
+These components power the application’s logic, data storage, and security:
 
 - **Next.js API Routes**
-  - Allows us to write server-side code (`route.ts` files) alongside our frontend in the same project.
-  - Runs on Node.js, so we can handle requests like sign-up, sign-in, and data fetching in one place.
-- **Node.js Runtime**
-  - The JavaScript environment on the server that executes our API routes.
-- **bcrypt** (npm package)
-  - A library for hashing passwords securely before storing them.
-  - Ensures that even if someone got access to our data, raw passwords aren’t visible.
-- **(Optional) NextAuth.js or JWT**
-  - While this starter kit shows a custom authentication flow, it can easily integrate services like NextAuth.js for email-based login or JWT (JSON Web Tokens) for stateless sessions.
+  - Serverless endpoints built into Next.js (e.g., `/app/api/chat/route.ts`).
+  - Handle AI requests, parse natural language, run database queries, and return results.
 
-These components work together to receive user credentials, verify or store them securely, manage sessions or tokens, and deliver protected data back to the frontend.
+- **Better Auth**
+  - A user-authentication library that manages sign-up, sign-in, password hashing, and session handling.
+  - Protects private financial data behind secure routes.
+
+- **PostgreSQL**
+  - A reliable, full-featured relational database.
+  - Stores all user data: transactions, assets, budgets, categories, etc.
+
+- **Drizzle ORM**
+  - A type-safe layer on top of PostgreSQL.
+  - Lets us define database schemas in code and run queries without risking mismatched data types.
+
+- **TypeScript (Backend)**
+  - Extends type safety into API routes, database models, and configuration files.
 
 ## 3. Infrastructure and Deployment
-Infrastructure covers where and how we host the app, as well as how changes get delivered:
+
+These choices ensure the project is easy to deploy, maintain, and scale:
+
+- **Vercel**
+  - Hosting platform specifically optimized for Next.js apps and serverless functions.
+  - Provides automatic builds, instant rollbacks, and global edge networks for fast performance.
+
+- **Docker & Docker Compose**
+  - Containerize the PostgreSQL database and local environment.
+  - Guarantees that every developer sees the same setup when running the app locally.
 
 - **Git & GitHub**
-  - Version control system (Git) and remote hosting (GitHub) keep track of all code changes and allow team collaboration.
-- **Vercel (or Netlify)**
-  - A popular hosting service optimized for Next.js, with one-click deployments and global content delivery.
-  - Automatically rebuilds and deploys the site whenever code is pushed to the main branch.
-- **GitHub Actions (CI/CD)**
-  - Automates tasks like linting (ESLint), formatting (Prettier), and running any tests you add.
-  - Ensures that only clean, tested code goes live.
+  - Version control system to track changes, collaborate with teammates, and manage code reviews.
 
-Together, these tools provide a reliable, scalable setup where every code change is tested and deployed quickly, with minimal manual work.
+- **CI/CD Pipelines (GitHub Actions or Vercel)**
+  - Automatically run tests and deploy the app when new code is merged.
+  - Ensures only tested, working code reaches production.
+
+- **ESLint & Prettier**
+  - Code-style and formatting tools that enforce consistent syntax and catch common mistakes early.
 
 ## 4. Third-Party Integrations
-While this starter kit is minimal by design, it already includes or can easily add:
 
-- **bcrypt**
-  - For secure password hashing (included as an npm dependency).
-- **NextAuth.js** (optional)
-  - A full-featured authentication library supporting email/password, OAuth, and more.
-- **Sentry or LogRocket** (optional)
-  - For real-time error tracking and performance monitoring in production.
+These external services add valuable features without building everything from scratch:
 
-These integrations help extend the app’s capabilities without building every feature from scratch.
+- **OpenAI (or other AI provider)**
+  - Provides the natural-language processing and function-calling capabilities.
+  - Parses user messages (e.g., “Add an expense of $25 for lunch”) and returns structured data.
+
+- **Environment Variables**
+  - Securely store API keys and credentials in a `.env` file.
+  - Prevents sensitive information from being exposed in the source code.
 
 ## 5. Security and Performance Considerations
-We’ve baked in several measures to keep users safe and the app running smoothly:
 
-Security:
-- Passwords are never stored in plain text—bcrypt hashes them with a random salt.
-- API routes can implement CSRF protection and input validation to block malicious requests.
-- Session tokens or cookies are marked secure and HttpOnly to prevent theft via JavaScript.
+Steps taken to protect user data and deliver a smooth experience:
 
-Performance:
-- Server-side rendering (SSR) and static site generation (SSG) in Next.js deliver pages faster.
-- Code splitting and lazy-loaded components ensure users only download what they need.
-- Global CSS and theme files are small and cached by the browser for quick repeat visits.
+- **Authentication & Authorization**
+  - Better Auth handles password hashing, session tokens, and secure cookie settings.
+  - Protects every dashboard and API route behind user login.
 
-These strategies work together to give users a fast, secure experience every time.
+- **Data Validation & Type Safety**
+  - Drizzle ORM and TypeScript ensure financial data always matches the expected format before reaching the database.
+
+- **Server-Side Rendering & Caching**
+  - Next.js pre-renders pages and caches responses at the edge.
+  - Speeds up load times and reduces server load.
+
+- **Error Handling & Feedback**
+  - Clear error messages in the chat interface (e.g., “Sorry, I couldn’t parse that amount.”).
+  - Fallback UI components (skeleton loaders, spinners) during data fetches to keep the interface responsive.
+
+- **Performance Testing**
+  - Recommended to write unit tests with Vitest and React Testing Library.
+  - Integration tests for full chat flows, ensuring the app handles real-world usage without slowdowns.
 
 ## 6. Conclusion and Overall Tech Stack Summary
-In building **codeguide-starter**, we chose technologies that:
 
-- Align with modern web standards (Next.js, React, TypeScript).
-- Provide a clear, file-based project structure for rapid onboarding.
-- Offer built-in support for server-side rendering, API routes, and static assets.
-- Emphasize security through password hashing, session management, and safe defaults.
-- Enable easy scaling and future enhancements via modular code and optional integrations.
+This AI Personal Accountant application uses a modern, full-stack approach that balances developer productivity with a polished user experience. Key highlights:
 
-This stack strikes a balance between simplicity for newcomers and flexibility for experienced teams. It accelerates development of a secure authentication flow and a polished dashboard, while leaving room to plug in databases, test suites, and advanced features as the project grows.
+- **Next.js + React** provide the foundation for a fast, SEO-friendly frontend and flexible serverless backend.
+- **shadcn/ui + Tailwind CSS** deliver a consistent, easily customizable design system.
+- **PostgreSQL + Drizzle ORM** ensure reliable, type-safe data storage for financial records.
+- **Better Auth** guarantees that user data stays private behind a secure authentication layer.
+- **Vercel, Docker, GitHub, and CI/CD** create a smooth path from development to production, with rollback and testing safeguards.
+- **OpenAI integration** powers the core AI chat feature, turning user messages into actionable financial records.
+
+Together, these technologies form a cohesive stack tailored to your project’s goals: a secure, responsive, and intelligent personal accounting dashboard that you can expand with confidence.
