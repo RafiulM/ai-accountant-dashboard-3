@@ -1,116 +1,108 @@
-# Security Guidelines for codeguide-starter
+# Security Guidelines for AI Personal Accountant Dashboard
 
-This document defines mandatory security principles and implementation best practices tailored to the **codeguide-starter** repository. It aligns with Security-by-Design, Least Privilege, Defense-in-Depth, and other core security tenets. All sections reference specific areas of the codebase (e.g., `/app/api/auth/route.ts`, CSS files, environment configuration) to ensure practical guidance.
+This document outlines essential security practices tailored to the AI Personal Accountant project. It covers authentication, data protection, API security, web hygiene, infrastructure hardening, and dependency management. Follow these guidelines to build a robust, secure application by design.
 
----
+## 1. Secure Authentication & Access Control
 
-## 1. Security by Design
+- **Strong Password Policies**  
+  • Enforce minimum length (≥ 12 characters), complexity (upper/lowercase, numbers, symbols), and rotation if necessary.  
+  • Use Argon2 or bcrypt with per-user salts for hashing.  
+- **Better Auth Configuration**  
+  • Verify that `Better Auth` enforces account lockout after multiple failed attempts.  
+  • Store session identifiers in secure, HttpOnly, SameSite=Strict cookies.  
+  • Set idle and absolute session timeouts and provide a logout endpoint to destroy server-side sessions.  
+  • Protect against session fixation by regenerating session IDs on login.  
+- **Role-Based Access Control (RBAC)**  
+  • Define roles (e.g., `user`, `admin`) in JWT claims or session data.  
+  • Perform server-side authorization checks in every protected Next.js API route (`app/api/`).  
+  • Deny unauthorized requests explicitly; do not rely on obscurity.  
+- **Multi-Factor Authentication (MFA)**  
+  • Offer a second factor (TOTP via authenticator apps or SMS/email OTP) for sensitive actions (e.g., adding new payment details).  
+  • Store MFA seeds securely and allow users to manage their MFA devices.  
 
-• Embed security from day one: review threat models whenever adding new features (e.g., new API routes, data fetching).
-• Apply “secure defaults” in Next.js configuration (`next.config.js`), enabling strict mode and disabling debug flags in production builds.
-• Maintain a security checklist in your PR template to confirm that each change has been reviewed against this guideline.
+## 2. Input Handling & Validation
 
----
+- **Server-Side Validation**  
+  • Validate all inputs in API routes using a schema validator (e.g., Zod, Joi).  
+  • Reject invalid payloads with generic error messages; avoid verbose stack traces.  
+- **Prevent Injection Attacks**  
+  • Use Drizzle ORM’s parameterized queries for all database operations.  
+  • Never build SQL strings via string concatenation.  
+- **Cross-Site Scripting (XSS) Mitigation**  
+  • Encode dynamic values in the React UI using built-in React escaping.  
+  • Restrict allowed HTML in any rich-text inputs.  
+  • Implement a strong Content Security Policy (CSP) to limit script sources.  
+- **CSRF Protection**  
+  • Use anti-CSRF tokens (synchronizer token pattern) for all state-changing requests (POST/PUT/DELETE).  
+  • Ensure token verification on the server for each request.  
+- **File Upload Safety** (if needed)  
+  • Validate file type, size, and content on the server.  
+  • Store uploads outside the webroot with restricted permissions.  
 
-## 2. Authentication & Access Control
+## 3. Data Protection & Privacy
 
-### 2.1 Password Storage
-- Use **bcrypt** (or Argon2) with a per-user salt to hash passwords in `/app/api/auth/route.ts`.
-- Enforce a strong password policy on both client and server: minimum 12 characters, mixed case, numbers, and symbols.
+- **Encryption in Transit**  
+  • Enforce HTTPS (TLS 1.2+) for all frontend and API traffic.  
+  • Redirect HTTP to HTTPS and set `Strict-Transport-Security` header.  
+- **Encryption at Rest**  
+  • Enable database encryption features (e.g., AWS RDS encryption or PostgreSQL TDE).  
+  • Encrypt sensitive PII fields at the application level if required by regulation.  
+- **Secrets Management**  
+  • Store API keys, JWT secrets, and database credentials in a secrets manager (e.g., AWS Secrets Manager, Vault) or Vercel environment variables.  
+  • Rotate secrets periodically and on suspicion of compromise.  
+- **Data Minimization & Masking**  
+  • Only persist and expose fields necessary for functionality (e.g., do not store full credit card numbers).  
+  • Mask PII (e.g., show only last four digits of account numbers in the UI).  
 
-### 2.2 Session Management
-- Issue sessions via Secure, HttpOnly, SameSite=strict cookies. Do **not** expose tokens to JavaScript.
-- Implement absolute and idle timeouts. For example, invalidate sessions after 30 minutes of inactivity.
-- Protect against session fixation by regenerating session IDs after authentication.
+## 4. API & Service Security
 
-### 2.3 Brute-Force & Rate Limiting
-- Apply rate limiting at the API layer (e.g., using `express-rate-limit` or Next.js middleware) on `/api/auth` to throttle repeated login attempts.
-- Introduce exponential backoff or temporary lockout after N failed attempts.
+- **HTTPS & CORS**  
+  • Enforce TLS on all API routes.  
+  • Restrict CORS to trusted origins (e.g., your dashboard domain).  
+- **Rate Limiting & Throttling**  
+  • Implement per-API-key or per-user rate limits to guard against brute-force and DoS.  
+  • Return `429 Too Many Requests` when thresholds are exceeded.  
+- **Authentication & Authorization**  
+  • Validate JWTs on each request: verify signature, `exp` claim, and issuer/audience.  
+  • Use the appropriate HTTP methods (GET for reads, POST for creation, etc.) and return correct status codes.  
+- **API Versioning**  
+  • Namespace your API (`/api/v1/chat`, `/api/v2/transactions`) to allow safe evolutionary changes.  
 
-### 2.4 Role-Based Access Control (Future)
-- Define user roles in your database model (e.g., `role = 'user' | 'admin'`).
-- Enforce server-side authorization checks in every protected route (e.g., in `dashboard/layout.tsx` loader functions).
+## 5. Web Application Security Hygiene
 
----
+- **Security Headers**  
+  • `Content-Security-Policy`: restrict sources for scripts, styles, images.  
+  • `X-Frame-Options: DENY` or CSP `frame-ancestors 'none'` to prevent clickjacking.  
+  • `X-Content-Type-Options: nosniff` to stop MIME sniffing.  
+  • `Referrer-Policy: strict-origin-when-cross-origin`.  
+- **Secure Cookies**  
+  • Set `Secure`, `HttpOnly`, and `SameSite=Strict` on session/auth cookies.  
+- **Client-Side Storage**  
+  • Avoid storing tokens or PII in `localStorage` or `sessionStorage`.  
+- **Subresource Integrity (SRI)**  
+  • Add SRI hashes for any third-party scripts or stylesheets loaded via CDNs.  
 
-## 3. Input Handling & Processing
+## 6. Infrastructure & Configuration Management
 
-### 3.1 Validate & Sanitize All Inputs
-- On **client** (`sign-up/page.tsx`, `sign-in/page.tsx`): perform basic format checks (email regex, password length).
-- On **server** (`/app/api/auth/route.ts`): re-validate inputs with a schema validator (e.g., `zod`, `Joi`).
-- Reject or sanitize any unexpected fields to prevent injection attacks.
+- **Server Hardening**  
+  • Disable unused ports and services on the host OS and containers.  
+  • Run database and application servers under least-privileged accounts.  
+- **Secure Defaults**  
+  • Disable debug/logging endpoints in production.  
+  • Use production-ready build flags (`next build`) and environment variables.  
+- **TLS Configuration**  
+  • Disable TLS 1.0/1.1; prefer TLS 1.2+ with strong cipher suites.  
+  • Regularly renew certificates and enable OCSP stapling.  
 
-### 3.2 Prevent Injection
-- If you introduce a database later, always use parameterized queries or an ORM (e.g., Prisma) rather than string concatenation.
-- Avoid dynamic `eval()` or template rendering with unsanitized user input.
+## 7. Dependency Management
 
-### 3.3 Safe Redirects
-- When redirecting after login or logout, validate the target against an allow-list to prevent open redirects.
+- **Vet Dependencies**  
+  • Review npm packages (`Better Auth`, `shadcn/ui`, `Drizzle`) for security advisories and maintenance status.  
+- **Lockfiles & SCA**  
+  • Commit `package-lock.json` or `yarn.lock` to ensure deterministic installs.  
+  • Integrate automated SCA tools (e.g., Dependabot, Snyk) to detect vulnerabilities in transitive deps.  
+- **Minimal Footprint**  
+  • Only include libraries essential to your application logic.  
 
----
-
-## 4. Data Protection & Privacy
-
-### 4.1 Encryption & Secrets
-- Enforce HTTPS/TLS 1.2+ for all front-end ↔ back-end communications.
-- Never commit secrets—use environment variables and a secrets manager (e.g., AWS Secrets Manager, Vault).
-
-### 4.2 Sensitive Data Handling
-- Do ​not​ log raw passwords, tokens, or PII in server logs. Mask or redact any user identifiers.
-- If storing PII in `data.json` or a future database, classify it and apply data retention policies.
-
----
-
-## 5. API & Service Security
-
-### 5.1 HTTPS Enforcement
-- In production, redirect all HTTP traffic to HTTPS (e.g., via Vercel’s redirect rules or custom middleware).
-
-### 5.2 CORS
-- Configure `next.config.js` or API middleware to allow **only** your front-end origin (e.g., `https://your-domain.com`).
-
-### 5.3 API Versioning & Minimal Exposure
-- Version your API routes (e.g., `/api/v1/auth`) to handle future changes without breaking clients.
-- Return only necessary fields in JSON responses; avoid leaking internal server paths or stack traces.
-
----
-
-## 6. Web Application Security Hygiene
-
-### 6.1 CSRF Protection
-- Use anti-CSRF tokens for any state-changing API calls. Integrate Next.js CSRF middleware or implement synchronizer tokens stored in cookies.
-
-### 6.2 Security Headers
-- In `next.config.js` (or a custom server), add these headers:
-  - `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`
-  - `X-Content-Type-Options: nosniff`
-  - `X-Frame-Options: DENY`
-  - `Referrer-Policy: no-referrer-when-downgrade`
-  - `Content-Security-Policy`: restrict script/style/src to self and trusted CDNs.
-
-### 6.3 Secure Cookies
-- Set `Secure`, `HttpOnly`, `SameSite=Strict` on all cookies. Avoid storing sensitive data in `localStorage`.
-
-### 6.4 Prevent XSS
-- Escape or encode all user-supplied data in React templates. Avoid `dangerouslySetInnerHTML` unless content is sanitized.
-
----
-
-## 7. Infrastructure & Configuration Management
-
-- Harden your hosting environment (e.g., Vercel/Netlify) by disabling unnecessary endpoints (GraphQL/GraphiQL playgrounds in production).
-- Rotate secrets and API keys regularly via your secrets manager.
-- Maintain minimal privileges: e.g., database accounts should only have read/write on required tables.
-- Keep Node.js, Next.js, and all system packages up to date.
-
----
-
-## 8. Dependency Management
-
-- Commit and maintain `package-lock.json` to guarantee reproducible builds.
-- Integrate a vulnerability scanner (e.g., GitHub Dependabot, Snyk) to monitor and alert on CVEs in dependencies.
-- Trim unused packages; each added library increases the attack surface.
-
----
-
-Adherence to these guidelines will ensure that **codeguide-starter** remains secure, maintainable, and resilient as it evolves. Regularly review and update this document to reflect new threats and best practices.
+## Conclusion
+Implementing these security measures from the outset will ensure your AI Personal Accountant application remains resilient against common threats. Regularly review and update your practices in line with evolving security standards and project requirements.
