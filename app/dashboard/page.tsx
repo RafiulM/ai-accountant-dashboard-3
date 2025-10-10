@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   TrendingUp, 
@@ -21,22 +21,20 @@ import {
   Bot,
   Eye
 } from "lucide-react";
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
   ResponsiveContainer,
   PieChart as RechartsPieChart,
   Pie,
-  Cell,
-  BarChart,
-  Bar
+  Cell
 } from "recharts";
 import { useSession } from "@/lib/auth-client";
-import { getDashboardData, markInsightAsRead, type DashboardData } from "@/lib/financial-data";
+import { getDashboardDataAction, markInsightAsReadAction, type DashboardData } from "@/app/actions/financial";
 import { toast } from "sonner";
 
 export default function Dashboard() {
@@ -53,7 +51,7 @@ export default function Dashboard() {
   const loadDashboardData = async () => {
     try {
       setLoading(true);
-      const data = await getDashboardData(session!.user.id);
+      const data = await getDashboardDataAction(session!.user.id);
       setDashboardData(data);
     } catch (error) {
       console.error("Failed to load dashboard data:", error);
@@ -65,7 +63,7 @@ export default function Dashboard() {
 
   const handleMarkInsightAsRead = async (insightId: string) => {
     try {
-      await markInsightAsRead(insightId, session!.user.id);
+      await markInsightAsReadAction(insightId, session!.user.id);
       // Update local state
       if (dashboardData) {
         setDashboardData({
@@ -166,10 +164,10 @@ export default function Dashboard() {
         <div className="container flex h-16 items-center justify-between px-4">
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" asChild>
-              <a href="/">
+              <Link href="/">
                 <Home className="w-4 h-4 mr-2" />
                 Back to Chat
-              </a>
+              </Link>
             </Button>
             <div className="flex items-center justify-center w-8 h-8 bg-blue-600 rounded-lg">
               <PieChart className="w-5 h-5 text-white" />

@@ -12,7 +12,7 @@ const AddExpenseSchema = z.object({
   amount: z.number().positive(),
   category: z.string().min(1),
   description: z.string().optional(),
-  date: z.string().datetime(),
+  date: z.string().min(1), // More permissive - accepts any string, will be parsed later
 });
 
 const AddIncomeSchema = z.object({
@@ -20,7 +20,7 @@ const AddIncomeSchema = z.object({
   amount: z.number().positive(),
   category: z.string().min(1),
   description: z.string().optional(),
-  date: z.string().datetime(),
+  date: z.string().min(1), // More permissive - accepts any string, will be parsed later
 });
 
 const AddAssetSchema = z.object({
@@ -34,6 +34,41 @@ const AddAssetSchema = z.object({
 });
 
 const FinancialActionSchema = z.union([AddExpenseSchema, AddIncomeSchema, AddAssetSchema]);
+
+// Helper function to parse flexible date formats
+function parseFlexibleDate(dateString: string): string {
+  const now = new Date();
+
+  // If it's already an ISO datetime, return as-is
+  if (dateString.includes('T') && dateString.includes('Z')) {
+    return dateString;
+  }
+
+  // If it's just a date (YYYY-MM-DD), add time
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+    return `${dateString}T12:00:00Z`;
+  }
+
+  // If it's a time format like "01:37 AM" or "1:37 AM"
+  const timeMatch = dateString.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (timeMatch) {
+    let hours = parseInt(timeMatch[1]);
+    const minutes = parseInt(timeMatch[2]);
+    const period = timeMatch[3].toUpperCase();
+
+    if (period === 'PM' && hours !== 12) {
+      hours += 12;
+    } else if (period === 'AM' && hours === 12) {
+      hours = 0;
+    }
+
+    const today = now.toISOString().split('T')[0];
+    return `${today}T${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:00Z`;
+  }
+
+  // Default to today if parsing fails
+  return now.toISOString();
+}
 
 // Initialize OpenAI client
 const openai = new OpenAI({
@@ -87,7 +122,10 @@ async function getOrCreateCategory(
 // Function to add transaction
 async function addTransaction(userId: string, data: z.infer<typeof AddExpenseSchema | typeof AddIncomeSchema>) {
   const category = await getOrCreateCategory(userId, data.category, data.type);
-  
+
+  // Parse the date flexibly
+  const parsedDate = parseFlexibleDate(data.date);
+
   const transaction = {
     id: crypto.randomUUID(),
     userId,
@@ -95,7 +133,7 @@ async function addTransaction(userId: string, data: z.infer<typeof AddExpenseSch
     type: data.type,
     categoryId: category.id,
     description: data.description || null,
-    date: new Date(data.date),
+    date: new Date(parsedDate),
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -184,7 +222,7 @@ async function generateInsights(userId: string) {
       type: 'income_analysis' as const,
       title: 'Savings Rate Analysis',
       content: `Your savings rate this month is ${savingsRate.toFixed(1)}%. ${savingsRate > 20 ? 'Great job!' : 'Consider reviewing your expenses to improve savings.'}`,
-      priority: savingsRate > 20 ? 'low' : 'high' as const,
+      priority: (savingsRate > 20 ? 'low' : 'high') as 'low' | 'high',
       isRead: 'false' as const,
       data: JSON.stringify({ savingsRate, totalIncome, totalExpenses }),
       createdAt: new Date(),
@@ -232,7 +270,7 @@ export async function POST(request: NextRequest) {
             amount: { type: 'number', description: 'The amount spent' },
             category: { type: 'string', description: 'The category of expense (e.g., food, transport, entertainment)' },
             description: { type: 'string', description: 'Optional description of the expense' },
-            date: { type: 'string', description: 'ISO date string when the expense occurred' },
+            date: { type: 'string', description: 'Date when the expense occurred. Use ISO format like "2024-01-15" or "2024-01-15T01:37:00Z". If only time is provided like "01:37 AM", assume today and create proper datetime.' },
           },
           required: ['amount', 'category', 'date'],
         },
@@ -246,7 +284,7 @@ export async function POST(request: NextRequest) {
             amount: { type: 'number', description: 'The amount received' },
             category: { type: 'string', description: 'The source of income (e.g., salary, freelance, investment)' },
             description: { type: 'string', description: 'Optional description of the income' },
-            date: { type: 'string', description: 'ISO date string when the income was received' },
+            date: { type: 'string', description: 'Date when the income was received. Use ISO format like "2024-01-15" or "2024-01-15T01:37:00Z". If only time is provided like "01:37 AM", assume today and create proper datetime.' },
           },
           required: ['amount', 'category', 'date'],
         },
@@ -273,20 +311,37 @@ export async function POST(request: NextRequest) {
       },
     ];
 
+    // Get current date for system prompt
+    const currentDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+    const currentTime = new Date().toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+
     // Call OpenAI API
     const completion = await openai.chat.completions.create({
-      model: 'gpt-4',
+      model: 'gpt-4o',
       messages: [
         {
           role: 'system',
-          content: `You are a helpful AI accountant assistant. You help users track their financial transactions, income, expenses, and assets. 
-          
+          content: `You are a helpful AI accountant assistant. You help users track their financial transactions, income, expenses, and assets.
+
 When users describe financial activities, extract the relevant information and use the appropriate function:
 - Use addExpense for spending money
-- Use addIncome for receiving money  
+- Use addIncome for receiving money
 - Use addAsset for tracking valuable items they own
 
-Always be friendly and confirm when you've successfully recorded something. If the date isn't specified, use today's date.`,
+IMPORTANT DATE HANDLING:
+- Current date is: ${currentDate}
+- Current time is: ${currentTime}
+- If the user mentions a specific time like "01:37 AM" or "1:37 PM", assume they mean today (${currentDate}) at that time and format as "${currentDate}T01:37:00Z"
+- If the user says "today" or doesn't specify a date, use the current date: ${currentDate}
+- If the user mentions "yesterday", use: ${new Date(Date.now() - 86400000).toISOString().split('T')[0]}
+- If the user mentions "tomorrow", use: ${new Date(Date.now() + 86400000).toISOString().split('T')[0]}
+- Always provide a proper ISO datetime string for the date field (YYYY-MM-DDTHH:MM:SSZ)
+
+Always be friendly and confirm when you've successfully recorded something.`,
         },
         {
           role: 'user',
@@ -300,7 +355,7 @@ Always be friendly and confirm when you've successfully recorded something. If t
 
     const choice = completion.choices[0];
     let responseText = '';
-    let functionResults = [];
+    const functionResults = [];
 
     // Process function calls if any
     if (choice.message.function_call) {

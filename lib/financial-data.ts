@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { financialSchema } from "@/db";
-import { eq, and, gte, lte, desc, sum, count, avg } from "drizzle-orm";
+import { eq, and, gte, lte, desc, sum, count } from "drizzle-orm";
 import { startOfDay, endOfDay, subDays, startOfMonth, endOfMonth } from "date-fns";
 
 // Types for dashboard data
@@ -186,30 +186,76 @@ export async function getDailySpending(userId: string, days: number = 30): Promi
     )
     .orderBy(financialSchema.transactions.date);
 
+  // Debug: Log the raw date data to understand what we're getting
+  console.log('Raw transactions date data sample:');
+  transactions.slice(0, 5).forEach((t, i) => {
+    let dateValue = 'Not a Date instance';
+    if (t.date instanceof Date) {
+      try {
+        dateValue = t.date.toISOString();
+      } catch (_e) {
+        dateValue = `Invalid Date: ${t.date}`;
+      }
+    }
+    console.log(`Transaction ${i}:`, {
+      date: t.date,
+      dateType: typeof t.date,
+      dateInstance: t.date instanceof Date,
+      dateValue
+    });
+  });
+
   // Group by date
   const dailyData = new Map<string, DailySpending>();
 
   transactions.forEach(transaction => {
-    const dateStr = transaction.date.toISOString().split('T')[0];
-    
-    if (!dailyData.has(dateStr)) {
-      dailyData.set(dateStr, {
-        date: dateStr,
-        expenses: 0,
-        income: 0,
-        net: 0,
-      });
-    }
+    // Handle date conversion safely
+    let date: Date;
 
-    const day = dailyData.get(dateStr)!;
-    const amount = parseFloat(transaction.amount);
+    try {
+      if (transaction.date instanceof Date) {
+        date = transaction.date;
+      } else {
+        // Try to parse the date string
+        const parsedDate = new Date(transaction.date);
+        if (isNaN(parsedDate.getTime())) {
+          console.error('Invalid date found in transaction:', transaction.date, 'using current date as fallback');
+          date = new Date(); // Fallback to current date
+        } else {
+          date = parsedDate;
+        }
+      }
 
-    if (transaction.type === 'expense') {
-      day.expenses += amount;
-      day.net -= amount;
-    } else {
-      day.income += amount;
-      day.net += amount;
+      // Double-check the date is valid before using it
+      if (isNaN(date.getTime())) {
+        console.error('Date is still invalid after parsing:', transaction.date, 'using current date as fallback');
+        date = new Date(); // Fallback to current date
+      }
+
+      const dateStr = date.toISOString().split('T')[0];
+
+      if (!dailyData.has(dateStr)) {
+        dailyData.set(dateStr, {
+          date: dateStr,
+          expenses: 0,
+          income: 0,
+          net: 0,
+        });
+      }
+
+      const day = dailyData.get(dateStr)!;
+      const amount = parseFloat(transaction.amount);
+
+      if (transaction.type === 'expense') {
+        day.expenses += amount;
+        day.net -= amount;
+      } else {
+        day.income += amount;
+        day.net += amount;
+      }
+    } catch (error) {
+      console.error('Error processing transaction date:', transaction.date, error);
+      return; // Skip this transaction
     }
   });
 
@@ -254,19 +300,35 @@ export async function getRecentTransactions(userId: string, limit: number = 10):
     .orderBy(desc(financialSchema.transactions.date))
     .limit(limit);
 
-  return transactions.map(transaction => ({
-    id: transaction.id,
-    amount: parseFloat(transaction.amount),
-    type: transaction.type as 'expense' | 'income',
-    description: transaction.description,
-    date: transaction.date,
-    category: transaction.categoryId ? {
-      id: transaction.categoryId,
-      name: transaction.categoryName || '',
-      color: transaction.categoryColor || '#6b7280',
-      icon: transaction.categoryIcon || 'circle',
-    } : null,
-  }));
+  return transactions.map(transaction => {
+    // Handle date conversion safely
+    let date: Date;
+    if (transaction.date instanceof Date) {
+      date = transaction.date;
+    } else {
+      const parsedDate = new Date(transaction.date);
+      if (isNaN(parsedDate.getTime())) {
+        console.error('Invalid date found in transaction:', transaction.date);
+        date = new Date(); // Fallback to current date
+      } else {
+        date = parsedDate;
+      }
+    }
+
+    return {
+      id: transaction.id,
+      amount: parseFloat(transaction.amount),
+      type: transaction.type as 'expense' | 'income',
+      description: transaction.description,
+      date,
+      category: transaction.categoryId ? {
+        id: transaction.categoryId,
+        name: transaction.categoryName || '',
+        color: transaction.categoryColor || '#6b7280',
+        icon: transaction.categoryIcon || 'circle',
+      } : null,
+    };
+  });
 }
 
 // Get asset summary
@@ -321,15 +383,31 @@ export async function getRecentInsights(userId: string, limit: number = 5): Prom
     .orderBy(desc(financialSchema.insights.createdAt))
     .limit(limit);
 
-  return insights.map(insight => ({
-    id: insight.id,
-    type: insight.type,
-    title: insight.title,
-    content: insight.content,
-    priority: insight.priority as 'low' | 'medium' | 'high',
-    isRead: insight.isRead === 'true',
-    createdAt: insight.createdAt,
-  }));
+  return insights.map(insight => {
+    // Handle date conversion safely
+    let createdAt: Date;
+    if (insight.createdAt instanceof Date) {
+      createdAt = insight.createdAt;
+    } else {
+      const parsedDate = new Date(insight.createdAt);
+      if (isNaN(parsedDate.getTime())) {
+        console.error('Invalid date found in insight:', insight.createdAt);
+        createdAt = new Date(); // Fallback to current date
+      } else {
+        createdAt = parsedDate;
+      }
+    }
+
+    return {
+      id: insight.id,
+      type: insight.type,
+      title: insight.title,
+      content: insight.content,
+      priority: insight.priority as 'low' | 'medium' | 'high',
+      isRead: insight.isRead === 'true',
+      createdAt,
+    };
+  });
 }
 
 // Get all dashboard data
@@ -357,7 +435,7 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
 export async function markInsightAsRead(insightId: string, userId: string): Promise<void> {
   await db
     .update(financialSchema.insights)
-    .set({ isRead: 'true', updatedAt: new Date() })
+    .set({ isRead: 'true' })
     .where(
       and(
         eq(financialSchema.insights.id, insightId),

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -118,10 +119,13 @@ export default function Home() {
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSubmit(e as any);
+      const formEvent = {
+        preventDefault: () => {}
+      } as React.FormEvent<HTMLFormElement>;
+      handleSubmit(formEvent);
     }
   };
 
@@ -142,19 +146,19 @@ export default function Home() {
               Powered by AI
             </Badge>
             <Button variant="ghost" size="sm" asChild>
-              <a href="/dashboard">
+              <Link href="/dashboard">
                 <TrendingUp className="w-4 h-4 mr-2" />
                 Dashboard
-              </a>
+              </Link>
             </Button>
           </div>
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-6 max-w-4xl">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      <div className="container mx-auto px-4 py-6 max-w-6xl">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 h-[calc(100vh-8rem)]">
           {/* Quick Stats Sidebar */}
-          <div className="lg:col-span-1 space-y-4">
+          <div className="lg:col-span-1 space-y-4 h-fit">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -167,21 +171,21 @@ export default function Home() {
                   <DollarSign className="w-4 h-4 text-green-600 mt-0.5" />
                   <div>
                     <div className="font-medium">Track Expenses</div>
-                    <div className="text-muted-foreground">"Spent $45 on groceries"</div>
+                    <div className="text-muted-foreground">&ldquo;Spent $45 on groceries&rdquo;</div>
                   </div>
                 </div>
                 <div className="flex items-start gap-2">
                   <TrendingUp className="w-4 h-4 text-blue-600 mt-0.5" />
                   <div>
                     <div className="font-medium">Log Income</div>
-                    <div className="text-muted-foreground">"Got $2000 salary"</div>
+                    <div className="text-muted-foreground">&ldquo;Got $2000 salary&rdquo;</div>
                   </div>
                 </div>
                 <div className="flex items-start gap-2">
                   <PieChart className="w-4 h-4 text-purple-600 mt-0.5" />
                   <div>
                     <div className="font-medium">Add Assets</div>
-                    <div className="text-muted-foreground">"Bought car for $15000"</div>
+                    <div className="text-muted-foreground">&ldquo;Bought car for $15000&rdquo;</div>
                   </div>
                 </div>
               </CardContent>
@@ -197,7 +201,7 @@ export default function Home() {
                       Sign in to start tracking your finances
                     </div>
                     <Button size="sm" asChild>
-                      <a href="/sign-in">Sign In</a>
+                      <Link href="/sign-in">Sign In</Link>
                     </Button>
                   </div>
                 </CardContent>
@@ -206,8 +210,8 @@ export default function Home() {
           </div>
 
           {/* Chat Interface */}
-          <div className="lg:col-span-3">
-            <Card className="h-[600px] flex flex-col">
+          <div className="lg:col-span-3 h-full">
+            <Card className="h-full flex flex-col max-w-4xl mx-auto">
               <CardHeader className="pb-4">
                 <CardTitle className="flex items-center gap-2">
                   <MessageCircle className="w-5 h-5" />
@@ -219,12 +223,12 @@ export default function Home() {
                   )}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="flex-1 flex flex-col p-0">
-                <ScrollArea 
+              <CardContent className="flex-1 flex flex-col p-0 min-h-0">
+                <ScrollArea
                   ref={scrollAreaRef}
-                  className="flex-1 px-4 pb-4"
+                  className="flex-1 px-4 pb-4 min-h-0"
                 >
-                  <div className="space-y-4">
+                  <div className="space-y-4 pb-4">
                     {messages.map((message) => (
                       <div
                         key={message.id}
