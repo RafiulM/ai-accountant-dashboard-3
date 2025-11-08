@@ -1,7 +1,6 @@
 "use client";
 
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import {
   Code,
   Database,
@@ -13,6 +12,7 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AuthButtons, HeroAuthButtons } from "@/components/auth-buttons";
+import { ChatInterface } from "@/components/chat-interface";
 import Image from "next/image";
 
 export default function Home() {
@@ -44,6 +44,11 @@ export default function Home() {
         </p>
         
         <HeroAuthButtons />
+      </div>
+
+      {/* Chat Interface - Only show for authenticated users */}
+      <div className="container mx-auto px-4 sm:px-6 pb-8 max-w-2xl">
+        <ChatInterface />
       </div>
 
       <main className="container mx-auto px-4 sm:px-6 pb-12 sm:pb-8 max-w-5xl">
